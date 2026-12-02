@@ -1,134 +1,85 @@
-# UNCOVER (UNsupervised Clustering-based Oracle-less Variant Extraction and Recovery) in Input-Dependent Key-based Logic Locking (IDKLL) Source Repository
+# GateLock (IDKLL) Locked-Gate Variant Datasets
 
-We extend our gratitude for your interest in our work. This repository contains the source code, datasets, and evaluation scripts for the UNCOVER work done. The provided tools facilitate a comprehensive pipeline for analyzing and evaluating IDKLL methodologies.
+Thank you for your interest in our work on evaluating and benchmarking **Input-Dependent Key-Based Logic Locking (IDKLL)**!
+
+This repository hosts the curated **datasets of locked-gate variant databases** used to obfuscate combinational circuits under the **GateLock** paradigm. Each dataset is provided as a self-contained Python module defining polymorphic, input-dependent locked variants for standard logic primitives (`AND`, `OR`, `XOR`, `XNOR`, `NAND`, and `NOR`).
+
+---
 
 ## Repository Structure
-
-The repository is organized into the following primary directories and files. Please note that the `Scripts` directory must be maintained exactly as structured below; no file renaming is permitted, as the pipeline relies on these specific module names. 
 
 ```text
 .
 ├── README.md
-├── Datasets/
-│   ├── TwoInputGates/
-│   └── TwoLevels/
-│       ├── CWS_Bench.py
-│       ├── EBQ_Corpus.py
-│       ├── EKT_Corpus.py
-│       ├── HFS_Corpus.py
-│       ├── IPC_Corpus.py
-│       └── MEMO_Corpus.py
-└── Scripts/
-    ├── Evaluation/
-    │   ├── BuildGraphs.py
-    │   ├── DatasetScan.py
-    │   └── Evaluate.py
-    ├── FunctionalAnalysis/
-    │   ├── CoveringAttack.py
-    │   └── EvaluateCovering.py
-    ├── Locking/
-    │   ├── BatchLock.py
-    │   ├── Database.py 
-    │   ├── GateLock.py
-    │   ├── VerifyLock.py
-    │   └── DatabaseDirectory/
-    ├── StructuralFingerprinting/
-    │   ├── Adaptive.py
-    │   ├── Collapse.py
-    │   ├── Consensus.py
-    │   ├── KeyRegion.py
-    │   └── StructuralHash.py
-    └── RunPipeline.py
+├── TwoLevels/
+│   ├── CWS_Bench.py
+│   ├── EBQ_Corpus.py
+│   ├── EKT_Corpus.py
+│   ├── HFS_Corpus.py
+│   ├── IPC_Corpus.py
+│   └── MEMO_Corpus.py
+└── TwoInputGates/
+    └── ... (corresponding two-input constrained gate corpora)
 ```
 
-## Setup and Usage Instructions
+### Dataset Categories
+* **`TwoLevels/`**: Contains locked-gate variants minimized using **2-level Quine-McCluskey** synthesis into compact sum-of-products (SOP) Abstract Syntax Trees (ASTs).
+* **`TwoInputGates/`**: Contains locked-gate variants constrained strictly to **two-input logic gates**, reflecting technology-mapped or fan-in-restricted synthesis constraints.
 
-### 1. Environment and Script Configuration
+*(Note: Detailed descriptions of each corpus's partitioning strategy, key widths, and fill policies are documented directly in the header docstrings of the respective `.py` files.)*
 
-To ensure the pipeline functions correctly, copy the `Scripts` directory into your working environment exactly as provided. Do not alter the directory structure or rename any files within this directory.
+---
 
-### 2. Dataset Configuration
+## Anatomy of a Variant Database
 
-The `Datasets` directory contains the databases of the locked variants used in our evaluations. It is divided into two subdirectories:
+Every database file exports a `VARIANTS` dictionary mapping each supported gate type (`"AND"`, `"OR"`, `"XOR"`, `"XNOR"`, `"NAND"`, `"NOR"`) to a list of `LockedVariant` objects. Each `LockedVariant` encapsulates:
 
-* `TwoLevels`: Contains variants corresponding to 2-level Quine-McCluskey formulations.
-* `TwoInputGates`: Contains variants corresponding to two-input constrained gates.
+| Attribute | Description |
+| :--- | :--- |
+| `gate_type` | Base logic primitive (e.g., `"AND"`, `"OR"`, `"XOR"`). |
+| `key_width` | Number of key bits ($k$) required by the variant. |
+| `valid_key_map` | Mapping of primary input patterns to their corresponding valid key sequences (the core of IDKLL). |
+| `expression` | Compact AST realizing the locked Boolean function over data inputs (`A`, `B`) and key inputs (`K1`, ..., `Kk`). |
+| `partition_desc` | Human-readable summary of the input-partitioning strategy and key sequences. |
+| `fill_strategy` | Policy used to populate invalid-key rows in the truth table (e.g., `complement`, `dontcare_min`). |
 
-**To configure and utilize a specific dataset:**
+---
 
-The pipeline architecture allows for multiple batches of databases to be configured and run. The `--dbs` argument in `RunPipeline.py` directly targets specific subdirectories that you must create under the `Scripts/Locking/` directory.
+## Getting Started
 
-To set up a database for the pipeline:
+### 1. Inspecting & Verifying a Dataset
+Every corpus file includes a built-in self-test that verifies both core **IDKLL invariants** (functional correctness under the input-dependent key map, and the absence of any single static key that unlocks all inputs).
 
-1. Create a new directory under `Scripts/Locking/` and name it after your desired database (e.g., `Scripts/Locking/MyCorpus/`).
-2. Copy `BatchLock.py`, `VerifyLock.py`, and `GateLock.py` from the base `Scripts/Locking/` directory into your newly created directory.
-3. Navigate to the `Datasets` directory and select your desired variant script.
-4. Copy this selected variant script into your new directory (`Scripts/Locking/MyCorpus/`) and rename it strictly to `Database.py`.
+You can run any dataset file directly with Python 3:
 
-This modular setup replaces the default dummy database script and links your selected dataset to the execution pipeline. It allows you to stage multiple unique databases simultaneously, which you can then process selectively or sequentially by referencing their folder names via the `--dbs` flag (e.g., `--dbs MyCorpus`).
+```bash
+python TwoLevels/CWS_Bench.py
+```
 
+This prints a summary of all variants per gate type, including key width (`k`), gate/operation cost, fill strategy, and verification status (`OK` / `FAIL`).
 
-### 3. Custom Mappings
+### 2. Using a Dataset in Your Locking Pipeline
+To use a specific corpus with a GateLock-compatible locking script (or your own synthesis flow):
 
-If your research requires custom mappings rather than the provided datasets, you can configure this directly within the active database script. After setting up your `Database.py` script as outlined above, open the file and modify the `key` and `partition_type` variables to align with your custom logic framework.
+1. Select your desired corpus script from either `TwoLevels/` or `TwoInputGates/`.
+2. Copy it into your project's locking directory and rename it to `Database.py` (or import `VARIANTS` directly from the module):
+   ```python
+   from TwoLevels.CWS_Bench import VARIANTS
 
-## Running the Pipeline (`RunPipeline.py`)
+   and_variants = VARIANTS["AND"]
+   print(f"Loaded {len(and_variants)} locked AND variants.")
+   ```
 
-The primary orchestrator for the entire workflow is `RunPipeline.py`. It provides extensive parameter control over verification, generation, hashing, and evaluation. 
+### 3. Customizing Variants
+You can easily create custom locked-gate mappings by editing the `_generate_2input_variants()` function inside any database file. You can customize:
+* **Key Widths & Sequences:** Adjust $k$ and the assigned valid key tuples.
+* **Partition Types:** Switch between single-wire splits (`P_A`, `P_B`), parity partitions (`P_XOR`, `P_XNOR`), or exhaustive 4-way quadrant partitions (`P_4`).
+* **Fill Policies:** Modify how unassigned/invalid key rows are populated in the truth table before minimization.
 
-**Note on Individual Scripts:** All scripts within this repository contain thorough inline documentation comments. You can execute `python <script_name>.py -h` or `--help` on any individual file to access detailed information regarding its specific functionality and accepted arguments.
+---
 
-### Pipeline Arguments
+## Reference
 
-Below is a detailed description of the arguments accepted by the master orchestrator, `RunPipeline.py`:
+The locked-gate constructions in these datasets are based on the GateLock (IDKLL) paradigm introduced in:
 
-#### Global Parameters
-* `--dbs`: **(Required)** List of target databases (e.g., `--dbs CWS_Bench`).
-* `--workers`: Number of parallel workers to utilize. *(Default: 12)*
-* `--limit`: Limit the maximum number of graphs processed. *(Default: None)*
-* `--force`: Force overwrite of existing caches and output files.
-* `--skip-existing`: Skip processing for existing files or variants to save time.
-* `--no-progress`: Disable all underlying TQDM progress bars in the terminal.
-
-#### Path Parameters
-* `--root-dir`: Root directory for the pipeline execution. *(Default: ".")*
-* `--original-netlists`: Path to the directory containing original netlists. *(Default: "Original_ISCAS85/dot_json")*
-* `--out-base`: **(Required)** Base output directory for all generated files and logs.
-
-#### BatchLock: Generation Parameters
-* `--min-pct`: Minimum locking percentage boundary. *(Default: 5.0)*
-* `--max-pct`: Maximum locking percentage boundary. *(Default: 25.0)*
-* `--step-pct`: Step size for iterating between min and max locking percentages. *(Default: 5.0)*
-* `--metaseed`: Specific metaseed for dataset generation reproducibility.
-* `--seed`: Base seed for overall deterministic reproducibility.
-* `--variant-policy`: Distribution policy for generating locked variants. *(Default: "uniform")*
-* `--key-port`: The name assigned to the key port injected into the netlist. *(Default: "key_input")*
-* `--no-nand-nor`: Exclude NAND and NOR gates from being locking targets.
-
-#### BatchLock: Verification Parameters
-* `--verify`: Enables formal verification for the locked netlists.
-* `--verifier`: Explicit path to the `VerifyLock.py` script. *(Default: None)*
-* `--verify-samples`: Number of samples, forwarded to `VerifyLock.py` as `--samples`. *(Default: 2000)*
-* `--verify-key-samples`: Number of key samples, forwarded to `VerifyLock.py` as `--key-samples`. *(Default: 1024)*
-* `--verify-no-idkll`: Skip the IDKLL global-key check inside the verification script.
-* `--verify-timeout`: Maximum per-circuit verification timeout in seconds. *(Default: None)*
-* `--keep-failed`: Keep locked files stored even if they fail formal verification.
-
-#### Structural Fingerprinting Parameters
-* `--max-depth`: Hard cap on adaptive depth BFS (Breadth-First Search). *(Default: 8)*
-* `--max-region-size`: Hard cap on subgraph region sizes for KeyRegion and Collapse. *(Default: 64)*
-* `--wl-iter`: Number of Weisfeiler-Lehman (WL) graph hashing iterations. *(Default: 3)*
-* `--digest-size`: WL digest string size limit in bytes. *(Default: 16)*
-
-#### Consensus Clustering Parameters (Mutually Exclusive)
-* `--k-values`: Pass an explicit list of K values (e.g., `--k-values 2 4 6`).
-* `--k-range`: Define a range for K values using MIN MAX STEP (e.g., `--k-range 2 10 2`).
-* *(If neither K argument is provided, the script defaults to K-values: 2, 4, 6, 8, 10)*
-* `--max-cluster-size-consensus`: Ignore voting on clusters larger than this threshold to prevent combinatorial explosion. *(Default: 500)*
-
-#### Unsupervised Evaluation & Covering Parameters
-* `--eval-equivalences`: Subset of evaluation equivalences to run. Options: `strict`, `gate_type`, `partition`. *(Default: runs all three)*
-* `--min-cluster-size-eval`: Minimum cluster size required for binary classification. *(Default: 2)*
-* `--covering-policies`: Subset of covering match policies to execute. Options: `table`, `first`, `minimal-partitions`. *(Default: runs all three)*
-* `--max-cluster-size-attack`: Cap on the Breadth-First Search extraction for functional attacks. *(Default: 256)*
-* `--covering-limit`: Maximum number of candidate subgraphs to evaluate during the covering phase. *(Default: None)*
+> V. S. Rathor, M. Singh, K. S. Sahoo, and S. P. Mohanty, *"GateLock: Input-Dependent Key-Based Locked Gates for SAT Resistant Logic Locking,"* IEEE Transactions on Very Large Scale Integration (VLSI) Systems (TVLSI), 2024. DOI: `10.1109/TVLSI.2023.3340350`
